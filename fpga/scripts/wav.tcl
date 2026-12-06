@@ -4,6 +4,8 @@ if { $argc < 1 } {
 }
 
 set tb_top [lindex $argv 0]
+set wcfg_dir "sim/wav"
+set wcfg_file [file normalize "${wcfg_dir}/${tb_top}.wcfg"]
 
 open_project ./project/vivado_sim.xpr
 
@@ -12,13 +14,30 @@ update_compile_order -fileset sim_1
 
 launch_simulation -mode behavioral
 
-if { [string length [current_wave_config]] == 0 } {
-    puts "No active wave configuration found."
-    create_wave_config
+# Close the default Untitled wave config Vivado opens at launch
+foreach wc [get_wave_configs -quiet] {
+    close_wave_config $wc
 }
 
-if { [llength [get_objects]] > 0} {
-    add_wave /
+if { [file exists $wcfg_file] } {
+    open_wave_config $wcfg_file
+    puts "Loaded wave configuration: $wcfg_file"
+} else {
+    puts "Creating new wave configuration: $wcfg_file"
+    file mkdir $wcfg_dir
+    
+    create_wave_config $tb_top
+    restart
+    
+    # Target the testbench top scope explicitly instead of "/"
+    set top_objs [get_objects -quiet "/${tb_top}/*"]
+    if { [llength $top_objs] > 0 } {
+        add_wave $top_objs
+    } else {
+        add_wave /
+    }
+    
+    save_wave_config $wcfg_file
     set_property needs_save false [current_wave_config]
 }
 

@@ -68,6 +68,7 @@ module spi_master_tb;
         start = 1'b1;
 
         check_outputs(tx_data);
+        $finish();
     end
 
 endmodule
