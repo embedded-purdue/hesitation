@@ -1,1 +1,3 @@
-bsk
+bsk==2.12.2
+pyzmq==27.1.0
+protobuf==6.33.6

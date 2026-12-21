@@ -105,6 +105,21 @@ add_executable(nep_controls
     ${APP_SOURCES}
 )
 
+add_dependencies(nep_controls generate_python_protobuf)
+
+# ==============================================================================
+# PYTHON PROCESS
+# ==============================================================================
+
+set(PYTHON_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/python")
+
+target_compile_definitions(nep_controls PRIVATE
+    HESITATION_PYTHON_EXECUTABLE_PATH="${PYTHON_SOURCE_DIR}/.venv/Scripts/python.exe"
+    HESITATION_PYTHON_SCRIPT_PATH="${PYTHON_SOURCE_DIR}/basilisk/main.py"
+)
+
+add_dependencies(nep_controls generate_python_protobuf)
+
 # ==============================================================================
 # INCLUDE DIRECTORIES
 # ==============================================================================

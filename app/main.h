@@ -1,16 +1,12 @@
 #pragma once
 
-#include <zmq.hpp>
-
 #include "app/src/gui/gui.h"
-#include "app/src/backgroundTasks/OrbitSimTask.h"
+#include "app/src/PythonProcess.h"
 
 class GLFWwindow;
 
-// Process manager to launch the application and own the GUI, Physics Sim, and Hardware modules.
-// This should own the modules and launch them.
-// This should NOT facilitate communication between the modules or perform tasks that should take
-// place in the modules.
+// Owns the application modules and manages their lifecycles.
+// Does not facilitate communication between modules.
 class Application {
   public:
     Application();
@@ -23,5 +19,6 @@ class Application {
   private:
     GLFWwindow* m_window;
     GUI m_gui;
-    OrbitSimTask m_orbitSim;
+    PythonProcess m_python;
+    bool m_initialized = false;
 };

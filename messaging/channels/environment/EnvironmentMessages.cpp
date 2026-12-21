@@ -18,14 +18,8 @@ void EnvironmentMessages::RegisterAll() {
     MessageFactory::Register<hesitation::environment::SimulationReset>(
         "environment.simulation_reset");
 
-    MessageFactory::Register<hesitation::environment::SimulationStatus>(
-        "environment.simulation_status");
-
-    MessageFactory::Register<hesitation::environment::PositionTelemetry>(
-        "environment.position_telemetry");
-
-    MessageFactory::Register<hesitation::environment::VelocityTelemetry>(
-        "environment.velocity_telemetry");
+    MessageFactory::Register<hesitation::environment::SimulationTelemetry>(
+        "environment.simulation_telemetry");
 }
 
 Message EnvironmentMessages::SimulationStart() {
@@ -42,6 +36,12 @@ Message EnvironmentMessages::SimulationReset(
     const hesitation::environment::SimulationReset& config) {
 
     return MessageFactory::Build("environment.simulation_reset", config);
+}
+
+Message EnvironmentMessages::SimulationTelemetry(
+    const hesitation::environment::SimulationTelemetry& telemetry) {
+
+    return MessageFactory::Build("environment.simulation_telemetry", telemetry);
 }
 
 } // namespace Hesitation::Environment

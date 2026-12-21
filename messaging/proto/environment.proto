@@ -41,19 +41,29 @@ message SimulationReset {
 }
 
 // Simulation telemetry
-message SimulationStatus {
+// Simulation telemetry
+message SimulationTelemetry {
+    // Simulation status.
     bool running = 1;
+
+    // Elapsed simulation time since reset, in seconds.
     double simulation_time = 2;
-}
 
-message PositionTelemetry {
-    double x = 1;
-    double y = 2;
-    double z = 3;
-}
+    // Absolute Unix epoch, in seconds (including fractional seconds).
+    double current_epoch = 3;
 
-message VelocityTelemetry {
-    double x = 1;
-    double y = 2;
-    double z = 3;
+    // Position (Cartesian, meters).
+    double position_x = 4;
+    double position_y = 5;
+    double position_z = 6;
+
+    // Velocity (Cartesian, meters/second).
+    double velocity_x = 7;
+    double velocity_y = 8;
+    double velocity_z = 9;
+
+    // Acceleration (Cartesian, meters/second^2).
+    double acceleration_x = 10;
+    double acceleration_y = 11;
+    double acceleration_z = 12;
 }

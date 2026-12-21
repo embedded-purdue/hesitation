@@ -54,10 +54,6 @@ bool Application::Initialize() {
     // Register all known message types.
     Hesitation::Environment::EnvironmentMessages::RegisterAll();
 
-    // Register OrbitSim listeners.
-    if (!m_orbitSim.Initialize())
-        return false;
-
     // Start the central messaging network.
     if (!Hesitation::Environment::EnvironmentChannel::StartHub("tcp://*:5555", "tcp://*:5556")) {
         return false;
@@ -70,8 +66,11 @@ bool Application::Initialize() {
         return false;
     }
 
-    // Start background tasks
-    m_orbitSim.Start();
+    // Launch the Python simulation process.
+    if (!m_python.Start()) {
+        Shutdown();
+        return false;
+    }
 
     return true;
 }
@@ -89,8 +88,8 @@ void Application::Run() {
 }
 
 void Application::Shutdown() {
-    // Stop background tasks first
-    m_orbitSim.Stop();
+    // Stop Python before shutting down the messaging hub.
+    m_python.Stop();
 
     // Shut down messaging channels
     Hesitation::Environment::EnvironmentChannel::Stop();

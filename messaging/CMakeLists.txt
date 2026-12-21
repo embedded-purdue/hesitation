@@ -93,6 +93,51 @@ protobuf_generate(
 )
 
 # ==============================================================================
+# PYTHON PROTOBUF CODE GENERATION
+# ==============================================================================
+
+set(PYTHON_PROTO_DIR
+    "${PROJECT_SOURCE_DIR}/app/src/python/generated"
+)
+
+set(PYTHON_PROTO_FILES
+    "${PYTHON_PROTO_DIR}/messaging_pb2.py"
+    "${PYTHON_PROTO_DIR}/environment_pb2.py"
+    "${PYTHON_PROTO_DIR}/__init__.py"
+)
+
+add_custom_command(
+    OUTPUT ${PYTHON_PROTO_FILES}
+
+    COMMAND
+        ${CMAKE_COMMAND} -E make_directory
+        "${PYTHON_PROTO_DIR}"
+
+    COMMAND
+        $<TARGET_FILE:protobuf::protoc>
+        "--proto_path=${MESSAGING_DIR}/proto"
+        "--python_out=${PYTHON_PROTO_DIR}"
+        "${MESSAGING_DIR}/proto/messaging.proto"
+        "${MESSAGING_DIR}/proto/environment.proto"
+
+    COMMAND
+        ${CMAKE_COMMAND} -E touch
+        "${PYTHON_PROTO_DIR}/__init__.py"
+
+    DEPENDS
+        protobuf::protoc
+        "${MESSAGING_DIR}/proto/messaging.proto"
+        "${MESSAGING_DIR}/proto/environment.proto"
+
+    COMMENT "Generating Python protobuf bindings"
+    VERBATIM
+)
+
+add_custom_target(generate_python_protobuf ALL
+    DEPENDS ${PYTHON_PROTO_FILES}
+)
+
+# ==============================================================================
 # INCLUDE DIRECTORIES
 # ==============================================================================
 

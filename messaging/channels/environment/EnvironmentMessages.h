@@ -15,6 +15,9 @@ class EnvironmentMessages {
 
     static hesitation::messaging::Message SimulationReset(
         const hesitation::environment::SimulationReset& config);
+
+    static hesitation::messaging::Message SimulationTelemetry(
+        const hesitation::environment::SimulationTelemetry& telemetry);
 };
 
 } // namespace Hesitation::Environment
