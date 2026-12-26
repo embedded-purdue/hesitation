@@ -12,4 +12,6 @@ update_compile_order -fileset sim_1
 
 launch_simulation -mode behavioral
 
+run -all
+
 exit

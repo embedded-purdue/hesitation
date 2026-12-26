@@ -6,7 +6,7 @@ else
 	VIVADO := vivado
 endif
 
-TB ?= counter_4bit_tb
+TB ?= tb_top
 
 .PHONY: clean project sim wav
 
