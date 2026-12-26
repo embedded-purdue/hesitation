@@ -1,133 +1,156 @@
 module spi_master #(
-    parameter bit LSB_FIRST = 1'b0,
-    parameter int WIDTH = 16,
-    parameter int DIVISOR = 10
+    parameter CLK_DIV = 4,
+    parameter DATA_WIDTH = 8,
+    parameter CPOL = 0,
+    parameter CPHA = 0
 ) (
     input logic clk,
     input logic n_rst,
     input logic start,
-    input logic [WIDTH-1:0] tx_data,
-    input logic miso,
-    output logic mosi,
+    input logic tx_valid,
+    input logic [DATA_WIDTH-1:0] tx_data,
+    input logic cs_req,
+    output logic busy,
+    output logic done,
+    output logic [DATA_WIDTH-1:0] rx_data,
     output logic sclk,
-    output logic cs_n,
-    output logic [WIDTH-1:0] rx_data,
-    output logic rx_valid,
-    output logic busy // When transfering data, not in idle
+    output logic mosi,
+    input logic miso,
+    output logic cs_n
 );
 
-    typedef enum logic {IDLE, TRANSFER} state_t;
+    localparam TOTAL_EDGES = DATA_WIDTH * 2;
+
+    typedef enum logic [1:0] {
+        IDLE,
+        TRANSFER,
+        CS_HOLD
+    } state_t;
+
     state_t state, next_state;
 
+    logic [$clog2(CLK_DIV)-1:0] clk_cnt;
+    logic [$clog2(TOTAL_EDGES):0] edge_cnt;
+    logic [DATA_WIDTH-1:0] tx_shift;
+    logic [DATA_WIDTH-1:0] rx_shift;
+    logic sclk_int;
+
     logic sclk_tick;
-    logic sclk_int, next_sclk_int;
-    logic miso_sample, next_miso_sample;
-    logic [$clog2(WIDTH):0] bit_count, next_bit_count;
-    logic [WIDTH-1:0] next_rx_data;
-    logic next_rx_valid;
-
+    logic transfer_done;
+    logic start_transfer;
+    logic is_rising_edge;
+    logic is_falling_edge;
+    logic sample_en;
     logic shift_en;
-    logic load_en;
-    logic [WIDTH-1:0] shift_data_out;
 
-    tick_gen #(
-        .DIVISOR(DIVISOR)
-    ) tick (
-        .clk_in(clk),
-        .n_rst(n_rst),
-        .enable(state == TRANSFER),
-        .tick(sclk_tick)
-    );
+    assign start_transfer = start && tx_valid;
+    assign sclk_tick = (state == TRANSFER) && (clk_cnt == CLK_DIV - 1);
+    assign transfer_done = sclk_tick && (edge_cnt == TOTAL_EDGES - 1);
+    assign is_rising_edge = (edge_cnt[0] == 1'b0);
+    assign is_falling_edge = (edge_cnt[0] == 1'b1);
+    assign sample_en = (CPHA == 1'b0) ? is_rising_edge : is_falling_edge;
+    assign shift_en = (CPHA == 1'b0) ? is_falling_edge : is_rising_edge;
 
-    shift_reg #(
-        .LSB_FIRST(LSB_FIRST),
-        .WIDTH(WIDTH)
-    ) SR (
-        .clk(clk),
-        .n_rst(n_rst),
-        .shift_enable(shift_en),
-        .load_enable(load_en),
-        .serial_in(miso_sample),
-        .parallel_in(tx_data),
-        .serial_out(mosi),
-        .parallel_out(shift_data_out)
-    );
+    assign sclk = sclk_int;
+    assign cs_n = (state == IDLE);
+    assign busy = (state == TRANSFER);
+    assign rx_data = rx_shift;
 
-    always_ff @(posedge clk, negedge n_rst) begin : FF_BLOCK
-        if (~n_rst) begin
+    always_ff @(posedge clk, negedge n_rst) begin : STATE_REGISTER
+        if (!n_rst) begin
             state <= IDLE;
-            sclk_int <= 1'b0;
-            bit_count <= '0;
-            miso_sample <= 1'b0;
-            rx_data <= '0;
-            rx_valid <= 1'b0;
         end else begin
             state <= next_state;
-            sclk_int <= next_sclk_int;
-            bit_count <= next_bit_count;
-            miso_sample <= next_miso_sample;
-            rx_data <= next_rx_data;
-            rx_valid <= next_rx_valid;
         end
-    end : FF_BLOCK
+    end : STATE_REGISTER
 
     always_comb begin : NEXT_STATE_LOGIC
-        case (state)
-            IDLE: if (start) next_state = TRANSFER;
-            TRANSFER: begin
-                if (sclk_tick && sclk_int && (bit_count == (WIDTH - 1))) begin
-                    next_state = IDLE;
-                end
-            end
-        endcase
-    end : NEXT_STATE_LOGIC
-
-    always_comb begin : OUTPUT_LOGIC
-        load_en = 1'b0;
-        shift_en = 1'b0;
-        next_sclk_int = sclk_int;
-        next_bit_count = bit_count;
-        next_miso_sample = miso_sample;
-        next_rx_data = rx_data;
-        next_rx_valid = 1'b0;
+        next_state = state;
 
         case (state)
             IDLE: begin
-                next_sclk_int = 1'b0;
-                next_bit_count = '0;
+                if (cs_req) begin
+                    next_state = tx_valid ? TRANSFER : CS_HOLD;
+                end
+            end
 
-                if (start) begin
-                    load_en = 1'b1;
+            CS_HOLD: begin
+                if (!cs_req) begin
+                    next_state = IDLE;
+                end else if (tx_valid) begin
+                    next_state = TRANSFER;
                 end
             end
 
             TRANSFER: begin
-                if (sclk_tick) begin
-                    next_sclk_int = ~sclk_int;
+                if (transfer_done) begin
+                    next_state = cs_req ? CS_HOLD : IDLE;
+                end
+            end
 
-                    if (~sclk_int) begin
-                        // Leading edge (0 -> 1): Sample MISO
-                        next_miso_sample = miso;
-                    end else begin
-                        // Trailing edge (1 -> 0): Shift register & update count
-                        shift_en = 1'b1;
+            default: next_state = IDLE;
+        endcase
+    end : NEXT_STATE_LOGIC
 
-                        if (bit_count == WIDTH - 1) begin
-                            next_rx_data  = (LSB_FIRST) ? 
-                                {miso_sample, shift_data_out[WIDTH-1:1]} : {shift_data_out[WIDTH-2:0], miso_sample};
-                            next_rx_valid = 1'b1;
-                        end else begin
-                            next_bit_count = bit_count + 1'b1;
+    always_ff @(posedge clk or negedge n_rst) begin
+        if (!n_rst) begin
+            clk_cnt <= '0;
+            edge_cnt <= '0;
+            tx_shift <= '0;
+            rx_shift <= '0;
+            sclk_int <= 1'b0;
+            mosi <= 1'b0;
+            done <= 1'b0;
+        end else begin
+            done <= 1'b0;
+
+            case (state)
+                IDLE, CS_HOLD: begin
+                    sclk_int <= CPOL;
+                    clk_cnt <= '0;
+                    edge_cnt <= '0;
+
+                    if (cs_req && tx_valid) begin
+                        tx_shift <= tx_data;
+                        if (!CPHA) begin
+                            mosi <= tx_data[DATA_WIDTH-1];
+                            tx_shift <= {tx_data[DATA_WIDTH-2:0], 1'b0};
                         end
                     end
                 end
-            end
-        endcase
 
-        // External SPI bus & status outputs
-        cs_n = (state == IDLE);
-        busy = (state != IDLE);
-        sclk = (state == TRANSFER) ? sclk_int : 1'b0;
-    end : OUTPUT_LOGIC
+                TRANSFER: begin
+                    if (!sclk_tick) begin
+                        clk_cnt <= clk_cnt + 1'b1;
+                    end else begin
+                        clk_cnt <= '0;
+                        sclk_int <= ~sclk_int;
+
+                        if (sample_en) begin
+                            rx_shift <= {rx_shift[DATA_WIDTH-2:0], miso};
+                        end
+
+                        if (shift_en && !transfer_done) begin
+                            mosi <= tx_shift[DATA_WIDTH-1];
+                            tx_shift <= {tx_shift[DATA_WIDTH-2:0], 1'b0};
+                        end
+
+                        if (transfer_done) begin
+                            edge_cnt <= '0;
+                            done <= 1'b1;
+                        end else begin
+                            edge_cnt <= edge_cnt + 1'b1;
+                        end
+                    end
+                end
+
+                default: begin
+                    clk_cnt  <= '0;
+                    edge_cnt <= '0;
+                    sclk_int <= CPOL;
+                end
+            endcase
+        end
+    end
 
 endmodule

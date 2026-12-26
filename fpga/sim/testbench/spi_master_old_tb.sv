@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 
-module spi_master_tb;
+module spi_master_old_tb;
 
     parameter int CLK_PERIOD = 10;
     parameter bit LSB_FIRST = 1'b0;
@@ -19,7 +19,7 @@ module spi_master_tb;
     logic rx_valid;
     logic busy;
 
-    spi_master DUT (
+    spi_master_old DUT (
         .clk(clk),
         .n_rst(n_rst),
         .start(start),
